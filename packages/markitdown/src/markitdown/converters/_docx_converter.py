@@ -2,7 +2,7 @@ import sys
 import io
 from warnings import warn
 
-from typing import BinaryIO, Any
+from typing import BinaryIO, Any, Dict
 
 from ._html_converter import HtmlConverter
 from ..converter_utils.docx.pre_process import pre_process_docx
@@ -19,6 +19,22 @@ try:
 except ImportError:
     # Preserve the error and stack trace for later
     _dependency_exc_info = sys.exc_info()
+
+
+_CONTENT_TYPE_TO_EXT = {
+    "image/jpeg": "jpg",
+    "image/jpg": "jpg",
+    "image/png": "png",
+    "image/gif": "gif",
+    "image/webp": "webp",
+    "image/bmp": "bmp",
+    "image/tiff": "tiff",
+    "image/svg+xml": "svg",
+}
+
+
+def _content_type_to_ext(content_type: str) -> str:
+    return _CONTENT_TYPE_TO_EXT.get(content_type.lower(), content_type.split("/")[-1])
 
 
 ACCEPTED_MIME_TYPE_PREFIXES = [
@@ -76,9 +92,32 @@ class DocxConverter(HtmlConverter):
             )
 
         style_map = kwargs.get("style_map", None)
-        kwargs.setdefault("keep_data_uris", True)
         pre_process_stream = pre_process_docx(file_stream)
-        return self._html_converter.convert_string(
-            mammoth.convert_to_html(pre_process_stream, style_map=style_map).value,
-            **kwargs,
-        )
+
+        if kwargs.get("keep_data_uris", False):
+            # Embed images as base64 data URIs
+            html = mammoth.convert_to_html(pre_process_stream, style_map=style_map).value
+            return self._html_converter.convert_string(html, **kwargs)
+
+        # Extract images into a dict; use relative filenames in the markdown
+        images: Dict[str, bytes] = {}
+        image_counter = [0]
+
+        def _collect_image(image):
+            with image.open() as img_stream:
+                img_bytes = img_stream.read()
+            content_type = image.content_type or "image/png"
+            ext = _content_type_to_ext(content_type)
+            filename = f"image{image_counter[0]:03d}.{ext}"
+            image_counter[0] += 1
+            images[filename] = img_bytes
+            return {"src": filename}
+
+        html = mammoth.convert_to_html(
+            pre_process_stream,
+            style_map=style_map,
+            convert_image=mammoth.images.img_element(_collect_image),
+        ).value
+        result = self._html_converter.convert_string(html, **kwargs)
+        result.images = images
+        return result

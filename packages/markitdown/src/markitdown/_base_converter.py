@@ -1,4 +1,4 @@
-from typing import Any, BinaryIO, Optional
+from typing import Any, BinaryIO, Dict, Optional
 from ._stream_info import StreamInfo
 
 
@@ -10,6 +10,7 @@ class DocumentConverterResult:
         markdown: str,
         *,
         title: Optional[str] = None,
+        images: Optional[Dict[str, bytes]] = None,
     ):
         """
         Initialize the DocumentConverterResult.
@@ -23,6 +24,7 @@ class DocumentConverterResult:
         """
         self.markdown = markdown
         self.title = title
+        self.images: Dict[str, bytes] = images if images is not None else {}
 
     @property
     def text_content(self) -> str:

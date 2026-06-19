@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 import argparse
+import os
 import sys
 import codecs
 from typing import Any, Dict
@@ -261,8 +262,19 @@ def main():
 def _handle_output(args, result: DocumentConverterResult):
     """Handle output to stdout or file"""
     if args.output:
-        with open(args.output, "w", encoding="utf-8") as f:
-            f.write(result.markdown)
+        if result.images:
+            # Create a folder named after the output file (without extension)
+            out_dir = os.path.splitext(args.output)[0]
+            os.makedirs(out_dir, exist_ok=True)
+            for img_filename, img_data in result.images.items():
+                with open(os.path.join(out_dir, img_filename), "wb") as f:
+                    f.write(img_data)
+            md_name = os.path.basename(args.output)
+            with open(os.path.join(out_dir, md_name), "w", encoding="utf-8") as f:
+                f.write(result.markdown)
+        else:
+            with open(args.output, "w", encoding="utf-8") as f:
+                f.write(result.markdown)
     else:
         # Handle stdout encoding errors more gracefully
         print(

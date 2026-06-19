@@ -5,7 +5,7 @@ import io
 import re
 import html
 
-from typing import BinaryIO, Any
+from typing import BinaryIO, Any, Dict
 from operator import attrgetter
 
 from ._html_converter import HtmlConverter
@@ -22,6 +22,22 @@ try:
 except ImportError:
     # Preserve the error and stack trace for later
     _dependency_exc_info = sys.exc_info()
+
+
+_CONTENT_TYPE_TO_EXT = {
+    "image/jpeg": "jpg",
+    "image/jpg": "jpg",
+    "image/png": "png",
+    "image/gif": "gif",
+    "image/webp": "webp",
+    "image/bmp": "bmp",
+    "image/tiff": "tiff",
+    "image/svg+xml": "svg",
+}
+
+
+def _content_type_to_ext(content_type: str) -> str:
+    return _CONTENT_TYPE_TO_EXT.get(content_type.lower(), content_type.split("/")[-1])
 
 
 ACCEPTED_MIME_TYPE_PREFIXES = [
@@ -82,6 +98,8 @@ class PptxConverter(DocumentConverter):
         presentation = pptx.Presentation(file_stream)
         md_content = ""
         slide_num = 0
+        images: Dict[str, bytes] = {}
+        image_counter = [0]
         for slide in presentation.slides:
             slide_num += 1
 
@@ -140,16 +158,20 @@ class PptxConverter(DocumentConverter):
                     alt_text = re.sub(r"[\r\n\[\]]", " ", alt_text)
                     alt_text = re.sub(r"\s+", " ", alt_text).strip()
 
-                    # If keep_data_uris is True (default), use base64 encoding for images
-                    if kwargs.get("keep_data_uris", True):
+                    # If keep_data_uris is True, embed as base64; otherwise save to images dict
+                    if kwargs.get("keep_data_uris", False):
                         blob = shape.image.blob
                         content_type = shape.image.content_type or "image/png"
                         b64_string = base64.b64encode(blob).decode("utf-8")
                         md_content += f"\n![{alt_text}](data:{content_type};base64,{b64_string})\n"
                     else:
-                        # A placeholder name
-                        filename = re.sub(r"\W", "", shape.name) + ".jpg"
-                        md_content += "\n![" + alt_text + "](" + filename + ")\n"
+                        blob = shape.image.blob
+                        content_type = shape.image.content_type or "image/png"
+                        ext = _content_type_to_ext(content_type)
+                        img_filename = f"image{image_counter[0]:03d}.{ext}"
+                        image_counter[0] += 1
+                        images[img_filename] = blob
+                        md_content += f"\n![{alt_text}]({img_filename})\n"
 
                 # Tables
                 if self._is_table(shape):
@@ -197,7 +219,7 @@ class PptxConverter(DocumentConverter):
                     md_content += notes_frame.text
                 md_content = md_content.strip()
 
-        return DocumentConverterResult(markdown=md_content.strip())
+        return DocumentConverterResult(markdown=md_content.strip(), images=images)
 
     def _is_picture(self, shape):
         if shape.shape_type == pptx.enum.shapes.MSO_SHAPE_TYPE.PICTURE:

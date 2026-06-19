@@ -25,10 +25,10 @@ GENERAL_TEST_VECTORS = [
             "# Abstract",
             "# Introduction",
             "AutoGen: Enabling Next-Gen LLM Applications via Multi-Agent Conversation",
-            "data:image/png;base64,iVBORw0KGgoAAAANSU",
+            "](image000.png)",
         ],
         must_not_include=[
-            "data:image/png;base64...",
+            "data:image/png;base64",
         ],
     ),
     FileTestVector(
@@ -68,9 +68,12 @@ GENERAL_TEST_VECTORS = [
             "AutoGen: Enabling Next-Gen LLM Applications via Multi-Agent Conversation",
             "a3f6004b-6f4f-4ea8-bee3-3741f4dc385f",  # chart title
             "2003",  # chart value
-            "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQE",
+            "![This phrase of the caption is Human-written.](image001.jpg)",
         ],
-        must_not_include=["![This phrase of the caption is Human-written.](Picture4.jpg)"],
+        must_not_include=[
+            "data:image/jpeg;base64",
+            "Picture4.jpg",
+        ],
     ),
     FileTestVector(
         filename="test_outlook_msg.msg",
