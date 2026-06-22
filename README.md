@@ -88,7 +88,55 @@ You can also pipe content:
 cat path-to-file.pdf | markitdown
 ```
 
-### Optional Dependencies
+### Image Handling
+
+When converting documents that contain embedded images (DOCX, PPTX), MarkItDown extracts the images as separate files and references them with relative paths in the Markdown output.
+
+**CLI with `-o` (recommended)**
+
+If the converted document contains images, the output is placed inside a new folder named after the output file (without the extension), keeping the Markdown and its images together:
+
+```
+markitdown report.docx -o report.md
+```
+
+produces:
+
+```
+report/
+  report.md      ← Markdown file with relative image references
+  image000.png   ← extracted images
+  image001.jpg
+```
+
+If the document has no images, a single `report.md` file is written directly.
+
+**Embed images as Base64 (data URIs)**
+
+Use `--keep-data-uris` to embed images directly in the Markdown output as Base64-encoded data URIs. No separate image files are created, but the resulting Markdown file will be larger:
+
+```bash
+markitdown report.docx -o report.md --keep-data-uris
+```
+
+**Python API**
+
+Extracted images are available via `result.images`, a `dict[str, bytes]` mapping filenames to raw image data:
+
+```python
+from markitdown import MarkItDown
+
+md = MarkItDown()
+result = md.convert("report.docx")
+
+print(result.markdown)   # Markdown with relative image paths
+
+for filename, data in result.images.items():
+    with open(filename, "wb") as f:
+        f.write(data)
+```
+
+
 MarkItDown has optional dependencies for activating various file formats. Earlier in this document, we installed all optional dependencies with the `[all]` option. However, you can also install them individually for more control. For example:
 
 ```bash
